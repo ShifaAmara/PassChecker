@@ -1,0 +1,301 @@
+{% extends "base.html" %}
+
+{% block title %}Status Cluster &amp; AWS EC2 | Password Leak Checker{% endblock %}
+
+{% block extra_head %}
+<style>
+  .cluster-wrap {
+    display: flex;
+    flex-direction: column;
+    gap: 24px;
+  }
+
+  .cluster-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+
+  .cluster-meta-badges {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .cluster-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 14px;
+  }
+
+  .shard-card {
+    border: 1px solid var(--border-hairline);
+    border-radius: var(--radius-panel);
+    padding: 18px;
+    background-color: var(--bg-page);
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .shard-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  .shard-name {
+    margin: 0;
+    font-size: 16px;
+    font-weight: 700;
+  }
+
+  .shard-stats {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+    padding-top: 10px;
+    border-top: 1px solid var(--border-hairline);
+  }
+
+  .stat-label {
+    display: block;
+    font-size: 12px;
+    color: var(--ink-secondary);
+  }
+
+  .stat-value {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+    font-size: 14.5px;
+    font-weight: 700;
+    color: var(--ink-primary);
+  }
+
+  .shard-endpoint {
+    padding: 8px 10px;
+    border-radius: var(--radius-control);
+    background-color: var(--bg-subtle);
+    border: 1px solid var(--border-hairline);
+    font-family: var(--font-mono);
+    font-size: 12px;
+    color: var(--ink-secondary);
+    overflow-wrap: anywhere;
+  }
+
+  .aws-guide-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+    margin-top: 14px;
+  }
+
+  .aws-box {
+    border: 1px solid var(--border-hairline);
+    border-radius: var(--radius-control);
+    padding: 14px;
+    background-color: var(--bg-subtle);
+  }
+
+  .aws-box h3 {
+    margin: 0 0 8px;
+    font-size: 14px;
+    font-weight: 700;
+  }
+
+  .aws-pre {
+    margin: 0;
+    padding: 10px 12px;
+    border: 1px solid var(--border-hairline);
+    border-radius: var(--radius-control);
+    background-color: var(--bg-page);
+    font-family: var(--font-mono);
+    font-size: 12px;
+    line-height: 1.5;
+    overflow-x: auto;
+  }
+
+  .aws-list {
+    margin: 0;
+    padding-left: 18px;
+    font-size: 13.5px;
+    color: var(--ink-secondary);
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  @media (max-width: 900px) {
+    .cluster-grid,
+    .aws-guide-grid {
+      grid-template-columns: 1fr;
+    }
+  }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="cluster-wrap">
+  <div class="cluster-toolbar">
+    <div class="page-head" style="margin-bottom:0;">
+      <h1>Status Cluster &amp; Integrasi AWS EC2</h1>
+      <p class="page-lead">Pantau kesehatan ketiga shard node dan verifikasi konfigurasi alamat IP sebelum atau sesudah deploy ke AWS EC2.</p>
+    </div>
+    <button id="refresh-cluster-btn" type="button" class="btn btn-primary">Refresh Status</button>
+  </div>
+
+  <div class="cluster-meta-badges">
+    <span id="cluster-summary-badge" class="badge">MEMERIKSA</span>
+    <span id="deployment-mode-badge" class="badge">Mode: -</span>
+    <span id="timeout-badge" class="badge">Timeout: -</span>
+  </div>
+
+  <div id="cluster-error-box" class="alert-box alert-error hidden" role="alert"></div>
+
+  <div id="cluster-grid" class="cluster-grid" aria-live="polite">
+    <article class="shard-card">
+      <div class="shard-top">
+        <h2 class="shard-name">Shard 0-5</h2>
+        <span class="badge">MEMERIKSA</span>
+      </div>
+      <div class="shard-stats">
+        <div><span class="stat-label">Latensi</span><span class="stat-value">-</span></div>
+        <div><span class="stat-label">Record</span><span class="stat-value">-</span></div>
+      </div>
+    </article>
+    <article class="shard-card">
+      <div class="shard-top">
+        <h2 class="shard-name">Shard 6-A</h2>
+        <span class="badge">MEMERIKSA</span>
+      </div>
+      <div class="shard-stats">
+        <div><span class="stat-label">Latensi</span><span class="stat-value">-</span></div>
+        <div><span class="stat-label">Record</span><span class="stat-value">-</span></div>
+      </div>
+    </article>
+    <article class="shard-card">
+      <div class="shard-top">
+        <h2 class="shard-name">Shard B-F</h2>
+        <span class="badge">MEMERIKSA</span>
+      </div>
+      <div class="shard-stats">
+        <div><span class="stat-label">Latensi</span><span class="stat-value">-</span></div>
+        <div><span class="stat-label">Record</span><span class="stat-value">-</span></div>
+      </div>
+    </article>
+  </div>
+
+  <section class="panel" aria-labelledby="aws-guide-heading">
+    <h2 id="aws-guide-heading" style="margin:0; font-size:17px;">Integrasi 4 Instance AWS EC2</h2>
+    <p style="margin:4px 0 0; font-size:13.5px; color:var(--ink-secondary);">
+      Saat berpindah dari lokal ke 4 instance EC2 dalam satu VPC, Anda hanya perlu menyalin <code>.env.example</code> menjadi <code>.env</code> di instance Gateway (EC2-1) dan mengganti alamat IP shard.
+    </p>
+
+    <div class="aws-guide-grid">
+      <div class="aws-box">
+        <h3>Konfigurasi .env pada EC2-1 (Gateway)</h3>
+        <pre class="aws-pre">SHARD_1_URL=http://&lt;PRIVATE_IP_EC2_2&gt;:5001
+SHARD_2_URL=http://&lt;PRIVATE_IP_EC2_3&gt;:5002
+SHARD_3_URL=http://&lt;PRIVATE_IP_EC2_4&gt;:5003
+GATEWAY_PORT=5000
+SHARD_TIMEOUT=2.5</pre>
+      </div>
+      <div class="aws-box">
+        <h3>Aturan Security Group &amp; Port VPC</h3>
+        <ul class="aws-list">
+          <li><strong>EC2-1 (Gateway)</strong>: Buka Inbound TCP <code>5000</code> ke publik/klien.</li>
+          <li><strong>EC2-2 (Shard 0-5)</strong>: Buka TCP <code>5001</code> hanya dari Security Group EC2-1.</li>
+          <li><strong>EC2-3 (Shard 6-A)</strong>: Buka TCP <code>5002</code> hanya dari Security Group EC2-1.</li>
+          <li><strong>EC2-4 (Shard B-F)</strong>: Buka TCP <code>5003</code> hanya dari Security Group EC2-1.</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+  "use strict";
+
+  const clusterGrid = document.getElementById("cluster-grid");
+  const clusterSummaryBadge = document.getElementById("cluster-summary-badge");
+  const deploymentModeBadge = document.getElementById("deployment-mode-badge");
+  const timeoutBadge = document.getElementById("timeout-badge");
+  const clusterErrorBox = document.getElementById("cluster-error-box");
+  const refreshClusterBtn = document.getElementById("refresh-cluster-btn");
+
+  async function loadClusterPage() {
+    refreshClusterBtn.disabled = true;
+    clusterSummaryBadge.textContent = "MEMERIKSA";
+    clusterSummaryBadge.className = "badge";
+    clusterErrorBox.classList.add("hidden");
+
+    try {
+      const resp = await fetch("/api/cluster-status");
+      if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+      const data = await resp.json();
+
+      updateHeaderClusterPill(data);
+
+      deploymentModeBadge.textContent = `Mode: ${data.deployment_mode || "-"}`;
+      timeoutBadge.textContent = `Timeout: ${data.timeout_seconds ?? "-"}s`;
+
+      clusterSummaryBadge.textContent = `${data.online_count}/${data.total_shards} NODE ONLINE`;
+      if (data.online_count === data.total_shards) {
+        clusterSummaryBadge.className = "badge badge-online";
+      } else if (data.online_count > 0) {
+        clusterSummaryBadge.className = "badge badge-warn";
+      } else {
+        clusterSummaryBadge.className = "badge badge-offline";
+      }
+
+      clusterGrid.innerHTML = data.shards
+        .map((shard) => {
+          const online = shard.status === "ONLINE";
+          const badgeClass = online ? "badge badge-online" : "badge badge-offline";
+          const latencyText = shard.latency_ms !== null ? `${shard.latency_ms} ms` : "-";
+          const recordText = shard.record_count !== null ? shard.record_count.toLocaleString("id-ID") : "-";
+          const detailLine = online
+            ? `File: ${shard.shard_file || "-"} | URL: ${shard.url}`
+            : `URL: ${shard.url} | Error: ${shard.error || "Tidak merespons"}`;
+
+          return `
+            <article class="shard-card">
+              <div class="shard-top">
+                <h2 class="shard-name">${escapeHtml(shard.name)}</h2>
+                <span class="${badgeClass}">${escapeHtml(shard.status)}</span>
+              </div>
+              <div class="shard-stats">
+                <div>
+                  <span class="stat-label">Latensi</span>
+                  <span class="stat-value">${escapeHtml(latencyText)}</span>
+                </div>
+                <div>
+                  <span class="stat-label">Jumlah Record</span>
+                  <span class="stat-value">${escapeHtml(recordText)}</span>
+                </div>
+              </div>
+              <div class="shard-endpoint">${escapeHtml(detailLine)}</div>
+            </article>
+          `;
+        })
+        .join("");
+    } catch (err) {
+      clusterSummaryBadge.textContent = "ERROR";
+      clusterSummaryBadge.className = "badge badge-offline";
+      clusterErrorBox.textContent = `Gagal memeriksa status cluster: ${err.message}`;
+      clusterErrorBox.classList.remove("hidden");
+    } finally {
+      refreshClusterBtn.disabled = false;
+    }
+  }
+
+  refreshClusterBtn.addEventListener("click", loadClusterPage);
+  loadClusterPage();
+</script>
+{% endblock %}

@@ -1,0 +1,404 @@
+{% extends "base.html" %}
+
+{% block title %}Cek Sandi | Password Leak Checker{% endblock %}
+
+{% block extra_head %}
+<style>
+  .single-wrap {
+    max-width: 760px;
+    margin: 0 auto;
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+  }
+
+  .single-card {
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-panel);
+    padding: 24px;
+    background-color: var(--bg-page);
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+  }
+
+  .password-row {
+    display: flex;
+    gap: 8px;
+    align-items: stretch;
+  }
+
+  .quick-samples {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .quick-label {
+    font-size: 13px;
+    color: var(--ink-secondary);
+    margin-right: 4px;
+  }
+
+  .chip-btn {
+    min-height: 44px;
+    padding: 0 12px;
+    border: 1px solid var(--border-hairline);
+    border-radius: var(--radius-control);
+    background-color: var(--bg-subtle);
+    color: var(--ink-primary);
+    font-family: var(--font-mono);
+    font-size: 12.5px;
+    transition: background-color 0.15s ease, border-color 0.15s ease;
+  }
+
+  .chip-btn:hover {
+    background-color: #EEF2F6;
+    border-color: var(--border-strong);
+  }
+
+  .verdict-panel {
+    padding: 16px 18px;
+    border: 1px solid var(--border-hairline);
+    border-radius: var(--radius-control);
+    background-color: var(--bg-subtle);
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .verdict-panel.state-leak {
+    border-color: var(--leak-border);
+    background-color: var(--leak-bg);
+  }
+
+  .verdict-panel.state-safe {
+    border-color: var(--safe-border);
+    background-color: var(--safe-bg);
+  }
+
+  .verdict-panel.state-error {
+    border-color: var(--warn-border);
+    background-color: var(--warn-bg);
+  }
+
+  .verdict-title {
+    margin: 0;
+    font-size: 16px;
+    font-weight: 700;
+  }
+
+  .verdict-detail {
+    margin: 0;
+    font-size: 14px;
+    color: var(--ink-secondary);
+  }
+
+  .verdict-panel.state-leak .verdict-title {
+    color: var(--leak-ink);
+  }
+
+  .verdict-panel.state-safe .verdict-title {
+    color: var(--safe-ink);
+  }
+
+  .verdict-panel.state-error .verdict-title {
+    color: var(--warn-ink);
+  }
+
+  .split-panel {
+    border: 1px solid var(--border-hairline);
+    border-radius: var(--radius-panel);
+    padding: 20px 24px;
+    background-color: var(--bg-subtle);
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .split-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  .split-head h2 {
+    margin: 0;
+    font-size: 15px;
+    font-weight: 700;
+  }
+
+  .engine-note {
+    font-size: 12.5px;
+    color: var(--ink-secondary);
+  }
+
+  .hash-split-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 38%) minmax(0, 62%);
+    gap: 12px;
+  }
+
+  .split-box {
+    padding: 12px 14px;
+    border-radius: var(--radius-control);
+    border: 1px solid var(--border-hairline);
+    background-color: var(--bg-page);
+    min-width: 0;
+  }
+
+  .split-box-prefix {
+    border-color: var(--accent-border);
+    background-color: var(--accent-soft);
+  }
+
+  .split-tag {
+    display: block;
+    font-size: 11.5px;
+    font-weight: 700;
+    color: var(--ink-secondary);
+    margin-bottom: 4px;
+  }
+
+  .split-box-prefix .split-tag {
+    color: var(--accent-hover);
+  }
+
+  .split-hash {
+    font-family: var(--font-mono);
+    font-size: 15px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    color: var(--ink-primary);
+    overflow-wrap: anywhere;
+    word-break: break-all;
+  }
+
+  .split-box-prefix .split-hash {
+    font-size: 18px;
+    color: var(--accent);
+  }
+
+  .split-caption {
+    margin: 6px 0 0;
+    font-size: 12.5px;
+    color: var(--ink-secondary);
+  }
+
+  @media (max-width: 600px) {
+    .single-card,
+    .split-panel {
+      padding: 16px;
+    }
+
+    .password-row {
+      flex-direction: column;
+    }
+
+    .hash-split-grid {
+      grid-template-columns: 1fr;
+    }
+  }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="single-wrap">
+  <div class="page-head">
+    <h1>Cek Kebocoran Kata Sandi</h1>
+    <p class="page-lead">Kata sandi Anda di-hash menjadi SHA-1 di browser. Hanya 5 karakter awal yang dikirim ke Gateway; sandi asli tidak pernah dikirim.</p>
+  </div>
+
+  <form id="single-form" class="single-card" novalidate>
+    <div>
+      <label for="single-password-input" class="field-label">Kata Sandi</label>
+      <div class="password-row">
+        <input
+          id="single-password-input"
+          type="password"
+          class="text-input"
+          autocomplete="off"
+          placeholder="Ketik kata sandi yang ingin diperiksa..."
+        >
+        <button
+          id="toggle-visibility-btn"
+          type="button"
+          class="btn"
+          aria-pressed="false"
+          aria-label="Tampilkan kata sandi"
+        >Tampilkan</button>
+        <button id="single-submit-btn" type="submit" class="btn btn-primary">Periksa Sandi</button>
+      </div>
+    </div>
+
+    <div class="quick-samples" aria-label="Contoh sandi pengujian">
+      <span class="quick-label">Coba cepat:</span>
+      <button type="button" class="chip-btn" data-sample="password">password</button>
+      <button type="button" class="chip-btn" data-sample="123456">123456</button>
+      <button type="button" class="chip-btn" data-sample="qwerty">qwerty</button>
+      <button type="button" class="chip-btn" data-sample="aman-unik-2026!">aman-unik-2026!</button>
+    </div>
+
+    <div id="single-verdict" class="verdict-panel" aria-live="polite">
+      <p class="verdict-title">Siap memeriksa</p>
+      <p class="verdict-detail">Masukkan kata sandi atau pilih salah satu contoh di atas untuk langsung mengecek status kebocoran.</p>
+    </div>
+  </form>
+
+  <section class="split-panel" aria-labelledby="split-heading">
+    <div class="split-head">
+      <h2 id="split-heading">Bukti Privasi k-Anonymity (Pemisahan Hash di Browser)</h2>
+      <span id="hash-engine-label" class="engine-note">Menunggu input</span>
+    </div>
+
+    <div class="hash-split-grid">
+      <div class="split-box split-box-prefix">
+        <span class="split-tag">5 KARAKTER AWAL (DIKIRIM KE SERVER)</span>
+        <div id="split-prefix-val" class="split-hash">-----</div>
+        <p id="split-target-shard" class="split-caption">Target shard: menunggu input</p>
+      </div>
+      <div class="split-box">
+        <span class="split-tag">35 KARAKTER AKHIR (DITAHAN DI BROWSER)</span>
+        <div id="split-suffix-val" class="split-hash">-----------------------------------</div>
+        <p class="split-caption">Dicocokkan secara lokal setelah shard mengirim daftar kandidat.</p>
+      </div>
+    </div>
+  </section>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+  "use strict";
+
+  const singleForm = document.getElementById("single-form");
+  const singleInput = document.getElementById("single-password-input");
+  const toggleVisibilityBtn = document.getElementById("toggle-visibility-btn");
+  const singleSubmitBtn = document.getElementById("single-submit-btn");
+  const hashEngineLabel = document.getElementById("hash-engine-label");
+  const splitPrefixVal = document.getElementById("split-prefix-val");
+  const splitSuffixVal = document.getElementById("split-suffix-val");
+  const splitTargetShard = document.getElementById("split-target-shard");
+  const singleVerdict = document.getElementById("single-verdict");
+
+  let liveHashToken = 0;
+
+  async function updateLiveHashSplit() {
+    const token = ++liveHashToken;
+    const value = singleInput.value;
+    if (!value) {
+      hashEngineLabel.textContent = "Menunggu input";
+      splitPrefixVal.textContent = "-----";
+      splitSuffixVal.textContent = "-----------------------------------";
+      splitTargetShard.textContent = "Target shard: menunggu input";
+      return null;
+    }
+
+    const { hash, engine } = await sha1Hex(value);
+    if (token !== liveHashToken) return null;
+
+    const prefix = hash.slice(0, 5);
+    const suffix = hash.slice(5);
+    hashEngineLabel.textContent = engine;
+    splitPrefixVal.textContent = prefix;
+    splitSuffixVal.textContent = suffix;
+    splitTargetShard.textContent = `Target shard: ${shardLabelForPrefix(prefix)}`;
+    return { hash, prefix, suffix, engine };
+  }
+
+  singleInput.addEventListener("input", updateLiveHashSplit);
+
+  toggleVisibilityBtn.addEventListener("click", () => {
+    const showing = singleInput.type === "text";
+    singleInput.type = showing ? "password" : "text";
+    toggleVisibilityBtn.textContent = showing ? "Tampilkan" : "Sembunyikan";
+    toggleVisibilityBtn.setAttribute("aria-pressed", String(!showing));
+    toggleVisibilityBtn.setAttribute(
+      "aria-label",
+      showing ? "Tampilkan kata sandi" : "Sembunyikan kata sandi"
+    );
+  });
+
+  document.querySelectorAll("[data-sample]").forEach((btn) => {
+    btn.addEventListener("click", async () => {
+      singleInput.value = btn.getAttribute("data-sample");
+      await updateLiveHashSplit();
+      singleForm.requestSubmit();
+    });
+  });
+
+  function setVerdict(stateClass, title, detail) {
+    singleVerdict.className = `verdict-panel ${stateClass}`.trim();
+    singleVerdict.innerHTML = `
+      <p class="verdict-title">${escapeHtml(title)}</p>
+      <p class="verdict-detail">${escapeHtml(detail)}</p>
+    `;
+  }
+
+  singleForm.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const password = singleInput.value;
+    if (!password) {
+      setVerdict("state-error", "Input kosong", "Masukkan kata sandi terlebih dahulu sebelum memeriksa.");
+      singleInput.focus();
+      return;
+    }
+
+    singleSubmitBtn.disabled = true;
+    setVerdict("", "Memeriksa...", "Mengirim 5 karakter prefix SHA-1 ke Gateway Server.");
+
+    try {
+      const computed = await sha1Hex(password);
+      const prefix = computed.hash.slice(0, 5);
+      const suffix = computed.hash.slice(5);
+
+      hashEngineLabel.textContent = computed.engine;
+      splitPrefixVal.textContent = prefix;
+      splitSuffixVal.textContent = suffix;
+      splitTargetShard.textContent = `Target shard: ${shardLabelForPrefix(prefix)}`;
+
+      const resp = await fetch("/api/check-batch", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ prefixes: [prefix], compare_sequential: false })
+      });
+      const data = await resp.json();
+      if (!resp.ok) {
+        throw new Error(data.error || `HTTP ${resp.status}`);
+      }
+
+      const entry = data.results[prefix];
+      if (!entry || entry.status !== "ONLINE") {
+        setVerdict(
+          "state-error",
+          "Shard Node OFFLINE",
+          `${entry ? entry.shard_name : "Node target"} sedang tidak dapat dijangkau (${entry && entry.error ? entry.error : "timeout"}).`
+        );
+        return;
+      }
+
+      const match = (entry.matches || []).find((m) => m.suffix === suffix);
+      if (match) {
+        setVerdict(
+          "state-leak",
+          `BOCOR (${match.count.toLocaleString("id-ID")} kali ditemukan)`,
+          `Sandi cocok dengan hash pada ${entry.shard_name} (${data.metrics.parallel_time_ms} ms). Segera ganti kata sandi ini.`
+        );
+      } else {
+        setVerdict(
+          "state-safe",
+          "AMAN (Tidak ditemukan kebocoran)",
+          `${entry.matches.length} kandidat dari ${entry.shard_name} diperiksa di browser, 0 cocok (${data.metrics.parallel_time_ms} ms).`
+        );
+      }
+    } catch (err) {
+      setVerdict("state-error", "Gagal memeriksa", err.message);
+    } finally {
+      singleSubmitBtn.disabled = false;
+    }
+  });
+</script>
+{% endblock %}

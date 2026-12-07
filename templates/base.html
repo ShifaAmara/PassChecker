@@ -1,0 +1,544 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{% block title %}Password Leak Checker (k-Anonymity){% endblock %}</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Arimo:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    /* Design Read: Distributed security diagnostic workbench for systems engineering students and instructors, editorial cryptographic-ledger aesthetic on #FFFFFF, dial ENERGY 1 / RHYTHM 2 / MOTION 1. */
+    :root {
+      --bg-page: #FFFFFF;
+      --bg-subtle: #F7F8FA;
+      --ink-primary: #111827;
+      --ink-secondary: #4B5563;
+      --border-hairline: #E5E7EB;
+      --border-strong: #D1D5DB;
+      --accent: #1D4ED8;
+      --accent-hover: #1E40AF;
+      --accent-soft: #EFF6FF;
+      --accent-border: #BFDBFE;
+      --safe-ink: #15803D;
+      --safe-bg: #F0FDF4;
+      --safe-border: #BBF7D0;
+      --leak-ink: #B91C1C;
+      --leak-bg: #FEF2F2;
+      --leak-border: #FECACA;
+      --warn-ink: #92400E;
+      --warn-bg: #FFFBEB;
+      --warn-border: #FDE68A;
+      --font-sans: "Arimo", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      --font-mono: ui-monospace, "Cascadia Mono", "SFMono-Regular", Consolas, monospace;
+      --radius-panel: 6px;
+      --radius-control: 4px;
+      --radius-badge: 2px;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      background-color: var(--bg-page);
+      color: var(--ink-primary);
+      font-family: var(--font-sans);
+      font-size: 15px;
+      line-height: 1.55;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    a[href],
+    button:not(:disabled),
+    input[type="file"]:not(:disabled),
+    label[for],
+    summary {
+      cursor: pointer;
+    }
+
+    button:disabled,
+    input:disabled,
+    textarea:disabled {
+      cursor: not-allowed;
+      opacity: 0.6;
+    }
+
+    :focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+
+    .container {
+      width: 100%;
+      max-width: 1040px;
+      margin: 0 auto;
+      padding: 0 20px;
+    }
+
+    .site-header {
+      border-bottom: 1px solid var(--border-hairline);
+      background-color: var(--bg-page);
+    }
+
+    .header-inner {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      padding: 14px 0;
+    }
+
+    .brand-link {
+      color: var(--ink-primary);
+      text-decoration: none;
+      font-size: 17px;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+      display: inline-flex;
+      align-items: center;
+      min-height: 44px;
+    }
+
+    .header-right {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .top-nav {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .nav-link {
+      display: inline-flex;
+      align-items: center;
+      min-height: 44px;
+      padding: 0 14px;
+      border: 1px solid var(--border-hairline);
+      border-radius: var(--radius-control);
+      color: var(--ink-secondary);
+      text-decoration: none;
+      font-size: 14px;
+      font-weight: 600;
+      background-color: var(--bg-page);
+      transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+    }
+
+    .nav-link:hover {
+      background-color: var(--bg-subtle);
+      border-color: var(--border-strong);
+      color: var(--ink-primary);
+    }
+
+    .nav-link.is-active {
+      background-color: var(--accent-soft);
+      border-color: var(--accent-border);
+      color: var(--accent-hover);
+    }
+
+    .cluster-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      min-height: 44px;
+      padding: 0 12px;
+      border: 1px solid var(--border-hairline);
+      border-radius: var(--radius-control);
+      background-color: var(--bg-subtle);
+      color: var(--ink-secondary);
+      text-decoration: none;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      font-weight: 700;
+    }
+
+    .cluster-pill.is-online {
+      color: var(--safe-ink);
+      background-color: var(--safe-bg);
+      border-color: var(--safe-border);
+    }
+
+    .cluster-pill.is-warn {
+      color: var(--warn-ink);
+      background-color: var(--warn-bg);
+      border-color: var(--warn-border);
+    }
+
+    .cluster-pill.is-offline {
+      color: var(--leak-ink);
+      background-color: var(--leak-bg);
+      border-color: var(--leak-border);
+    }
+
+    main {
+      flex: 1;
+      padding: 32px 0 48px;
+    }
+
+    .page-head {
+      margin-bottom: 24px;
+    }
+
+    .page-head h1 {
+      margin: 0;
+      font-size: 24px;
+      line-height: 1.25;
+      font-weight: 700;
+      letter-spacing: -0.015em;
+    }
+
+    .page-lead {
+      margin: 6px 0 0;
+      font-size: 14.5px;
+      color: var(--ink-secondary);
+    }
+
+    .panel {
+      border: 1px solid var(--border-hairline);
+      border-radius: var(--radius-panel);
+      background-color: var(--bg-page);
+      padding: 22px;
+    }
+
+    .field-label {
+      display: block;
+      margin-bottom: 6px;
+      font-size: 13.5px;
+      font-weight: 600;
+      color: var(--ink-primary);
+    }
+
+    .text-input,
+    .textarea-input {
+      width: 100%;
+      min-height: 44px;
+      padding: 10px 12px;
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-control);
+      font-family: var(--font-sans);
+      font-size: 14.5px;
+      color: var(--ink-primary);
+      background-color: var(--bg-page);
+    }
+
+    .textarea-input {
+      min-height: 140px;
+      resize: vertical;
+      font-family: var(--font-mono);
+      font-size: 13px;
+      line-height: 1.5;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 44px;
+      padding: 0 16px;
+      border-radius: var(--radius-control);
+      font-family: var(--font-sans);
+      font-size: 14px;
+      font-weight: 600;
+      border: 1px solid var(--border-strong);
+      background-color: var(--bg-page);
+      color: var(--ink-primary);
+      transition: background-color 0.15s ease, border-color 0.15s ease;
+    }
+
+    .btn:hover:not(:disabled) {
+      background-color: var(--bg-subtle);
+      border-color: #9CA3AF;
+    }
+
+    .btn:active:not(:disabled) {
+      background-color: #E5E7EB;
+    }
+
+    .btn-primary {
+      background-color: var(--accent);
+      border-color: var(--accent);
+      color: #FFFFFF;
+    }
+
+    .btn-primary:hover:not(:disabled) {
+      background-color: var(--accent-hover);
+      border-color: var(--accent-hover);
+    }
+
+    .btn-primary:active:not(:disabled) {
+      background-color: #1E3A8A;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      padding: 2px 8px;
+      border-radius: var(--radius-badge);
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      font-weight: 700;
+      letter-spacing: 0.03em;
+      border: 1px solid var(--border-hairline);
+      background-color: var(--bg-subtle);
+      color: var(--ink-secondary);
+    }
+
+    .badge-online,
+    .badge-safe {
+      color: var(--safe-ink);
+      background-color: var(--safe-bg);
+      border-color: var(--safe-border);
+    }
+
+    .badge-offline,
+    .badge-leak {
+      color: var(--leak-ink);
+      background-color: var(--leak-bg);
+      border-color: var(--leak-border);
+    }
+
+    .badge-warn {
+      color: var(--warn-ink);
+      background-color: var(--warn-bg);
+      border-color: var(--warn-border);
+    }
+
+    .mono {
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .alert-box {
+      padding: 12px 14px;
+      border: 1px solid var(--border-hairline);
+      border-radius: var(--radius-control);
+      font-size: 13.5px;
+    }
+
+    .alert-error {
+      color: var(--leak-ink);
+      background-color: var(--leak-bg);
+      border-color: var(--leak-border);
+    }
+
+    .alert-warn {
+      color: var(--warn-ink);
+      background-color: var(--warn-bg);
+      border-color: var(--warn-border);
+    }
+
+    .alert-info {
+      color: var(--ink-secondary);
+      background-color: var(--bg-subtle);
+      border-color: var(--border-hairline);
+    }
+
+    .empty-state {
+      padding: 20px 16px;
+      border: 1px dashed var(--border-strong);
+      border-radius: var(--radius-control);
+      text-align: center;
+      color: var(--ink-secondary);
+      font-size: 14px;
+      background-color: var(--bg-subtle);
+    }
+
+    .site-footer {
+      border-top: 1px solid var(--border-hairline);
+      padding: 16px 0;
+      font-size: 13px;
+      color: var(--ink-secondary);
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    @media (max-width: 768px) {
+      .header-inner {
+        align-items: flex-start;
+      }
+
+      main {
+        padding: 24px 0 36px;
+      }
+
+      .panel {
+        padding: 16px;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      * {
+        transition: none !important;
+      }
+    }
+  </style>
+  {% block extra_head %}{% endblock %}
+</head>
+<body>
+  <header class="site-header">
+    <div class="container header-inner">
+      <a class="brand-link" href="/">Password Leak Checker</a>
+      <div class="header-right">
+        <nav class="top-nav" aria-label="Navigasi utama">
+          <a class="nav-link {% if active_page == 'single' %}is-active{% endif %}" href="/" {% if active_page == 'single' %}aria-current="page"{% endif %}>Cek Sandi</a>
+          <a class="nav-link {% if active_page == 'batch' %}is-active{% endif %}" href="/batch" {% if active_page == 'batch' %}aria-current="page"{% endif %}>Uji Batch</a>
+          <a class="nav-link {% if active_page == 'cluster' %}is-active{% endif %}" href="/cluster" {% if active_page == 'cluster' %}aria-current="page"{% endif %}>Status Cluster</a>
+        </nav>
+        <a id="header-cluster-pill" class="cluster-pill" href="/cluster" title="Lihat detail status node shard">Cluster: ...</a>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    {% block content %}{% endblock %}
+  </main>
+
+  <footer class="site-footer">
+    <div class="container">
+      Distributed Password Leak Checker | k-Anonymity SHA-1 &amp; Range-Based Sharding (0-5, 6-A, B-F)
+    </div>
+  </footer>
+
+  <script>
+    "use strict";
+
+    // Pure-JS RFC 3174 SHA-1 fallback for non-HTTPS origins (e.g. plain HTTP EC2 IP)
+    function sha1Fallback(str) {
+      const bytes = new TextEncoder().encode(str);
+      const len = bytes.length;
+      const words = [];
+      for (let i = 0; i < len; i++) {
+        words[i >> 2] = (words[i >> 2] || 0) | (bytes[i] << (24 - (i % 4) * 8));
+      }
+      words[len >> 2] = (words[len >> 2] || 0) | (0x80 << (24 - (len % 4) * 8));
+      const totalWords = (((len + 8) >> 6) + 1) * 16;
+      while (words.length < totalWords) words.push(0);
+      const bitLen = len * 8;
+      words[totalWords - 2] = Math.floor(bitLen / 0x100000000);
+      words[totalWords - 1] = bitLen >>> 0;
+
+      const rotl = (n, s) => (n << s) | (n >>> (32 - s));
+      let h0 = 0x67452301;
+      let h1 = 0xEFCDAB89;
+      let h2 = 0x98BADCFE;
+      let h3 = 0x10325476;
+      let h4 = 0xC3D2E1F0;
+      const w = new Array(80);
+
+      for (let i = 0; i < words.length; i += 16) {
+        for (let t = 0; t < 16; t++) w[t] = words[i + t] | 0;
+        for (let t = 16; t < 80; t++) w[t] = rotl(w[t - 3] ^ w[t - 8] ^ w[t - 14] ^ w[t - 16], 1);
+
+        let a = h0, b = h1, c = h2, d = h3, e = h4;
+        for (let t = 0; t < 80; t++) {
+          let f, k;
+          if (t < 20) {
+            f = (b & c) | (~b & d);
+            k = 0x5A827999;
+          } else if (t < 40) {
+            f = b ^ c ^ d;
+            k = 0x6ED9EBA1;
+          } else if (t < 60) {
+            f = (b & c) | (b & d) | (c & d);
+            k = 0x8F1BBCDC;
+          } else {
+            f = b ^ c ^ d;
+            k = 0xCA62C1D6;
+          }
+          const temp = (rotl(a, 5) + f + e + k + w[t]) >>> 0;
+          e = d;
+          d = c;
+          c = rotl(b, 30) >>> 0;
+          b = a;
+          a = temp;
+        }
+        h0 = (h0 + a) >>> 0;
+        h1 = (h1 + b) >>> 0;
+        h2 = (h2 + c) >>> 0;
+        h3 = (h3 + d) >>> 0;
+        h4 = (h4 + e) >>> 0;
+      }
+
+      return [h0, h1, h2, h3, h4]
+        .map((n) => n.toString(16).padStart(8, "0"))
+        .join("")
+        .toUpperCase();
+    }
+
+    async function sha1Hex(text) {
+      if (window.crypto && window.crypto.subtle) {
+        const buffer = await window.crypto.subtle.digest(
+          "SHA-1",
+          new TextEncoder().encode(text)
+        );
+        const hex = Array.from(new Uint8Array(buffer))
+          .map((b) => b.toString(16).padStart(2, "0"))
+          .join("")
+          .toUpperCase();
+        return { hash: hex, engine: "Web Crypto API (crypto.subtle.digest)" };
+      }
+      return {
+        hash: sha1Fallback(text),
+        engine: "JS SHA-1 Fallback (Origin HTTP non-HTTPS)"
+      };
+    }
+
+    function shardLabelForPrefix(prefix) {
+      const ch = prefix[0];
+      if ("012345".includes(ch)) return "Shard 0-5";
+      if ("6789A".includes(ch)) return "Shard 6-A";
+      if ("BCDEF".includes(ch)) return "Shard B-F";
+      return "Tidak diketahui";
+    }
+
+    function escapeHtml(text) {
+      const div = document.createElement("div");
+      div.textContent = text;
+      return div.innerHTML;
+    }
+
+    function updateHeaderClusterPill(data) {
+      const pill = document.getElementById("header-cluster-pill");
+      if (!pill || !data) return;
+      pill.textContent = `Cluster: ${data.online_count}/${data.total_shards} Online`;
+      if (data.online_count === data.total_shards) {
+        pill.className = "cluster-pill is-online";
+      } else if (data.online_count > 0) {
+        pill.className = "cluster-pill is-warn";
+      } else {
+        pill.className = "cluster-pill is-offline";
+      }
+    }
+
+    async function refreshHeaderClusterStatus() {
+      const pill = document.getElementById("header-cluster-pill");
+      if (!pill) return null;
+      try {
+        const resp = await fetch("/api/cluster-status");
+        if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+        const data = await resp.json();
+        updateHeaderClusterPill(data);
+        return data;
+      } catch (err) {
+        pill.textContent = "Cluster: Error";
+        pill.className = "cluster-pill is-offline";
+        return null;
+      }
+    }
+
+    refreshHeaderClusterStatus();
+  </script>
+  {% block extra_scripts %}{% endblock %}
+</body>
+</html>

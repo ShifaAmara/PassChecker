@@ -1,0 +1,637 @@
+{% extends "base.html" %}
+
+{% block title %}Uji Batch | Password Leak Checker{% endblock %}
+
+{% block extra_head %}
+<style>
+  .batch-wrap {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+  }
+
+  .batch-controls-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-top: 14px;
+  }
+
+  .batch-btn-group {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .file-input-wrap {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+
+  .file-input-native {
+    font-size: 13px;
+    color: var(--ink-secondary);
+    max-width: 220px;
+  }
+
+  .summary-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 14px;
+  }
+
+  .summary-card {
+    border: 1px solid var(--border-hairline);
+    border-radius: var(--radius-panel);
+    padding: 16px;
+    background-color: var(--bg-page);
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .summary-title {
+    font-size: 12.5px;
+    font-weight: 700;
+    color: var(--ink-secondary);
+  }
+
+  .summary-main {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+    font-size: 18px;
+    font-weight: 700;
+    color: var(--ink-primary);
+  }
+
+  .summary-sub {
+    font-size: 13px;
+    color: var(--ink-secondary);
+  }
+
+  .shard-inline-list {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    font-size: 12.5px;
+  }
+
+  .shard-inline-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  .benchmark-bars {
+    padding: 16px;
+    border: 1px solid var(--border-hairline);
+    border-radius: var(--radius-panel);
+    background-color: var(--bg-page);
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .bar-row {
+    display: grid;
+    grid-template-columns: 150px minmax(0, 1fr) 90px;
+    align-items: center;
+    gap: 12px;
+    font-size: 13.5px;
+  }
+
+  .bar-track {
+    height: 14px;
+    background-color: var(--bg-subtle);
+    border: 1px solid var(--border-hairline);
+    border-radius: var(--radius-badge);
+    overflow: hidden;
+  }
+
+  .bar-fill-parallel {
+    height: 100%;
+    background-color: var(--accent);
+    width: 0%;
+    transition: width 0.25s ease;
+  }
+
+  .bar-fill-seq {
+    height: 100%;
+    background-color: #6B7280;
+    width: 0%;
+    transition: width 0.25s ease;
+  }
+
+  .filter-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+  }
+
+  .filter-buttons {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  .filter-btn {
+    min-height: 44px;
+    padding: 0 12px;
+    border: 1px solid var(--border-hairline);
+    border-radius: var(--radius-control);
+    background-color: var(--bg-page);
+    color: var(--ink-secondary);
+    font-family: var(--font-sans);
+    font-size: 13px;
+    font-weight: 600;
+  }
+
+  .filter-btn.is-active {
+    background-color: var(--accent-soft);
+    border-color: var(--accent-border);
+    color: var(--accent-hover);
+  }
+
+  .table-scroll {
+    width: 100%;
+    max-height: 380px;
+    overflow: auto;
+    border: 1px solid var(--border-hairline);
+    border-radius: var(--radius-control);
+    background-color: var(--bg-page);
+  }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    min-width: 620px;
+    font-size: 13.5px;
+  }
+
+  th, td {
+    padding: 10px 12px;
+    text-align: left;
+    border-bottom: 1px solid var(--border-hairline);
+  }
+
+  thead th {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    background-color: var(--bg-subtle);
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--ink-secondary);
+  }
+
+  tbody tr:last-child td {
+    border-bottom: none;
+  }
+
+  .privacy-details {
+    border: 1px solid var(--border-hairline);
+    border-radius: var(--radius-control);
+    background-color: var(--bg-subtle);
+    padding: 12px 16px;
+  }
+
+  .privacy-details summary {
+    font-size: 13.5px;
+    font-weight: 600;
+    color: var(--ink-primary);
+    min-height: 32px;
+    display: flex;
+    align-items: center;
+  }
+
+  .privacy-pre {
+    margin: 12px 0 0;
+    padding: 12px;
+    background-color: var(--bg-page);
+    border: 1px solid var(--border-hairline);
+    border-radius: var(--radius-control);
+    font-family: var(--font-mono);
+    font-size: 12px;
+    line-height: 1.5;
+    overflow-x: auto;
+    color: var(--ink-primary);
+  }
+
+  @media (max-width: 900px) {
+    .summary-grid {
+      grid-template-columns: 1fr;
+    }
+  }
+
+  @media (max-width: 600px) {
+    .bar-row {
+      grid-template-columns: 1fr;
+      gap: 6px;
+    }
+  }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="batch-wrap">
+  <div class="page-head">
+    <h1>Uji Batch Paralel (50+ Sandi)</h1>
+    <p class="page-lead">Kirim puluhan prefix SHA-1 ke 3 shard sekaligus secara paralel dan lihat perbandingan kecepatannya dibanding eksekusi sekuensial.</p>
+  </div>
+
+  <form id="batch-form" class="panel" novalidate>
+    <div>
+      <label for="batch-textarea" class="field-label">Daftar Kata Sandi (1 sandi per baris)</label>
+      <textarea
+        id="batch-textarea"
+        class="textarea-input"
+        placeholder="Ketik daftar kata sandi, klik 'Muat 55 Contoh', atau unggah file .txt..."
+      ></textarea>
+    </div>
+
+    <div class="batch-controls-row">
+      <div class="batch-btn-group">
+        <button id="load-sample-btn" type="button" class="btn">Muat 55 Contoh</button>
+        <button id="clear-batch-btn" type="button" class="btn">Bersihkan</button>
+        <div class="file-input-wrap">
+          <label for="batch-file-input" class="field-label" style="margin:0;">Unggah .txt:</label>
+          <input id="batch-file-input" type="file" accept=".txt,text/plain" class="file-input-native">
+        </div>
+      </div>
+      <button id="batch-submit-btn" type="submit" class="btn btn-primary">Jalankan Uji Batch</button>
+    </div>
+  </form>
+
+  <div id="batch-status-box" class="empty-state" aria-live="polite">
+    Belum ada uji batch dijalankan. Klik <strong>Muat 55 Contoh</strong> lalu tekan <strong>Jalankan Uji Batch</strong>.
+  </div>
+
+  <div id="batch-results-area" class="hidden" style="display:flex; flex-direction:column; gap:18px;">
+    <div id="batch-degraded-alert" class="alert-box alert-warn hidden" role="alert"></div>
+
+    <div class="summary-grid">
+      <div class="summary-card">
+        <span class="summary-title">Ringkasan Hasil</span>
+        <span id="summary-leak-safe" class="summary-main">-</span>
+        <span id="summary-total-info" class="summary-sub">-</span>
+      </div>
+      <div class="summary-card">
+        <span class="summary-title">Kecepatan Paralel vs Sekuensial</span>
+        <span id="summary-speedup" class="summary-main">-</span>
+        <span id="summary-times" class="summary-sub">-</span>
+      </div>
+      <div class="summary-card">
+        <span class="summary-title">Distribusi 3 Shard</span>
+        <div id="shard-dist-list" class="shard-inline-list"></div>
+      </div>
+    </div>
+
+    <div class="benchmark-bars" aria-label="Perbandingan waktu eksekusi paralel dan sekuensial">
+      <div class="bar-row">
+        <span>Eksekusi Paralel</span>
+        <div class="bar-track"><div id="bar-parallel" class="bar-fill-parallel"></div></div>
+        <span id="bar-parallel-label" class="mono">-</span>
+      </div>
+      <div class="bar-row">
+        <span>Eksekusi Sekuensial</span>
+        <div class="bar-track"><div id="bar-seq" class="bar-fill-seq"></div></div>
+        <span id="bar-seq-label" class="mono">-</span>
+      </div>
+    </div>
+
+    <div class="filter-row">
+      <div class="filter-buttons" role="group" aria-label="Filter hasil batch">
+        <button type="button" class="filter-btn is-active" data-filter="ALL">Semua (<span id="count-all">0</span>)</button>
+        <button type="button" class="filter-btn" data-filter="LEAKED">Bocor (<span id="count-leaked">0</span>)</button>
+        <button type="button" class="filter-btn" data-filter="SAFE">Aman (<span id="count-safe">0</span>)</button>
+        <button type="button" class="filter-btn" data-filter="OFFLINE">Shard Offline (<span id="count-offline">0</span>)</button>
+      </div>
+    </div>
+
+    <div class="table-scroll">
+      <table>
+        <thead>
+          <tr>
+            <th>No</th>
+            <th>Password (Lokal)</th>
+            <th>Prefix 5-Char</th>
+            <th>Target Shard</th>
+            <th>Status</th>
+            <th>Jumlah Kebocoran</th>
+          </tr>
+        </thead>
+        <tbody id="batch-table-body"></tbody>
+      </table>
+    </div>
+
+    <details class="privacy-details">
+      <summary>Lihat Log Bukti Privasi (Payload 5-Karakter Prefix yang Dikirim ke Server)</summary>
+      <pre id="privacy-proof-pre" class="privacy-pre"></pre>
+    </details>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+  "use strict";
+
+  const batchForm = document.getElementById("batch-form");
+  const batchTextarea = document.getElementById("batch-textarea");
+  const batchFileInput = document.getElementById("batch-file-input");
+  const loadSampleBtn = document.getElementById("load-sample-btn");
+  const clearBatchBtn = document.getElementById("clear-batch-btn");
+  const batchSubmitBtn = document.getElementById("batch-submit-btn");
+  const batchStatusBox = document.getElementById("batch-status-box");
+  const batchResultsArea = document.getElementById("batch-results-area");
+  const batchDegradedAlert = document.getElementById("batch-degraded-alert");
+  const summaryLeakSafe = document.getElementById("summary-leak-safe");
+  const summaryTotalInfo = document.getElementById("summary-total-info");
+  const summarySpeedup = document.getElementById("summary-speedup");
+  const summaryTimes = document.getElementById("summary-times");
+  const shardDistList = document.getElementById("shard-dist-list");
+  const barParallel = document.getElementById("bar-parallel");
+  const barSeq = document.getElementById("bar-seq");
+  const barParallelLabel = document.getElementById("bar-parallel-label");
+  const barSeqLabel = document.getElementById("bar-seq-label");
+  const privacyProofPre = document.getElementById("privacy-proof-pre");
+  const batchTableBody = document.getElementById("batch-table-body");
+
+  let currentBatchRows = [];
+  let activeFilter = "ALL";
+
+  function generateSamplePasswords() {
+    const common = [
+      "123456",
+      "password",
+      "qwerty",
+      "admin123",
+      "rahasia123",
+      "mahasiswa123"
+    ];
+    const extras = [];
+    for (let i = 1; i <= 49; i++) {
+      extras.push(`kampus-aman-${String(i).padStart(2, "0")}-2026!`);
+    }
+    return [...common, ...extras];
+  }
+
+  loadSampleBtn.addEventListener("click", () => {
+    const list = generateSamplePasswords();
+    batchTextarea.value = list.join("\n");
+    batchStatusBox.className = "alert-box alert-info";
+    batchStatusBox.textContent = `${list.length} contoh sandi dimuat (6 sandi bocor umum + 49 sandi aman). Tekan "Jalankan Uji Batch".`;
+    batchStatusBox.classList.remove("hidden");
+  });
+
+  clearBatchBtn.addEventListener("click", () => {
+    batchTextarea.value = "";
+    batchFileInput.value = "";
+    currentBatchRows = [];
+    batchResultsArea.classList.add("hidden");
+    batchStatusBox.className = "empty-state";
+    batchStatusBox.textContent = "Daftar dibersihkan. Masukkan kata sandi atau muat contoh untuk memulai.";
+    batchStatusBox.classList.remove("hidden");
+  });
+
+  batchFileInput.addEventListener("change", async (e) => {
+    const file = e.target.files && e.target.files[0];
+    if (!file) return;
+    try {
+      const text = await file.text();
+      batchTextarea.value = text;
+      const lines = text.split(/\r?\n/).map((s) => s.trim()).filter(Boolean);
+      batchStatusBox.className = "alert-box alert-info";
+      batchStatusBox.textContent = `File "${file.name}" dimuat (${lines.length} baris kata sandi).`;
+      batchStatusBox.classList.remove("hidden");
+    } catch (err) {
+      batchStatusBox.className = "alert-box alert-error";
+      batchStatusBox.textContent = `Gagal membaca file: ${err.message}`;
+      batchStatusBox.classList.remove("hidden");
+    }
+  });
+
+  function renderBatchTable() {
+    const counts = {
+      ALL: currentBatchRows.length,
+      LEAKED: currentBatchRows.filter((r) => r.status === "LEAKED").length,
+      SAFE: currentBatchRows.filter((r) => r.status === "SAFE").length,
+      OFFLINE: currentBatchRows.filter((r) => r.status === "OFFLINE").length
+    };
+
+    document.getElementById("count-all").textContent = counts.ALL;
+    document.getElementById("count-leaked").textContent = counts.LEAKED;
+    document.getElementById("count-safe").textContent = counts.SAFE;
+    document.getElementById("count-offline").textContent = counts.OFFLINE;
+
+    const filtered = activeFilter === "ALL"
+      ? currentBatchRows
+      : currentBatchRows.filter((r) => r.status === activeFilter);
+
+    if (filtered.length === 0) {
+      batchTableBody.innerHTML = `
+        <tr>
+          <td colspan="6" style="text-align:center; color:#4B5563;">Tidak ada baris untuk filter ini.</td>
+        </tr>
+      `;
+      return;
+    }
+
+    batchTableBody.innerHTML = filtered
+      .map((row) => {
+        let badgeClass = "badge badge-safe";
+        let statusLabel = "AMAN";
+        let countLabel = "0";
+        if (row.status === "LEAKED") {
+          badgeClass = "badge badge-leak";
+          statusLabel = "BOCOR";
+          countLabel = row.count.toLocaleString("id-ID");
+        } else if (row.status === "OFFLINE") {
+          badgeClass = "badge badge-warn";
+          statusLabel = "SHARD OFFLINE";
+          countLabel = "-";
+        }
+
+        return `
+          <tr>
+            <td class="mono">${row.index}</td>
+            <td>${escapeHtml(row.password)}</td>
+            <td class="mono">${escapeHtml(row.prefix)}</td>
+            <td>${escapeHtml(row.shardName)}</td>
+            <td><span class="${badgeClass}">${statusLabel}</span></td>
+            <td class="mono">${escapeHtml(countLabel)}</td>
+          </tr>
+        `;
+      })
+      .join("");
+  }
+
+  document.querySelectorAll(".filter-btn").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      document.querySelectorAll(".filter-btn").forEach((b) => b.classList.remove("is-active"));
+      btn.classList.add("is-active");
+      activeFilter = btn.getAttribute("data-filter");
+      renderBatchTable();
+    });
+  });
+
+  batchForm.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const passwords = batchTextarea.value
+      .split(/\r?\n/)
+      .map((s) => s.trim())
+      .filter(Boolean);
+
+    if (passwords.length === 0) {
+      batchResultsArea.classList.add("hidden");
+      batchStatusBox.className = "alert-box alert-error";
+      batchStatusBox.textContent = "Daftar kata sandi kosong. Klik 'Muat 55 Contoh' atau ketik kata sandi terlebih dahulu.";
+      batchStatusBox.classList.remove("hidden");
+      batchTextarea.focus();
+      return;
+    }
+
+    batchSubmitBtn.disabled = true;
+    batchResultsArea.classList.add("hidden");
+    batchStatusBox.className = "alert-box alert-info";
+    batchStatusBox.textContent = `Memproses ${passwords.length} kata sandi di browser dan mengirim prefix 5-karakter secara paralel...`;
+    batchStatusBox.classList.remove("hidden");
+
+    try {
+      const localHashes = await Promise.all(
+        passwords.map(async (pw, idx) => {
+          const { hash } = await sha1Hex(pw);
+          return {
+            index: idx + 1,
+            password: pw,
+            prefix: hash.slice(0, 5),
+            suffix: hash.slice(5)
+          };
+        })
+      );
+
+      const outgoingPayload = {
+        prefixes: localHashes.map((item) => item.prefix),
+        compare_sequential: true
+      };
+
+      const resp = await fetch("/api/check-batch", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(outgoingPayload)
+      });
+      const data = await resp.json();
+      if (!resp.ok) {
+        throw new Error(data.error || `HTTP ${resp.status}`);
+      }
+
+      const priority = { LEAKED: 0, OFFLINE: 1, SAFE: 2 };
+      currentBatchRows = localHashes
+        .map((item) => {
+          const prefixResult = data.results[item.prefix];
+          if (!prefixResult || prefixResult.status !== "ONLINE") {
+            return {
+              index: item.index,
+              password: item.password,
+              prefix: item.prefix,
+              shardName: prefixResult ? prefixResult.shard_name : shardLabelForPrefix(item.prefix),
+              status: "OFFLINE",
+              count: 0
+            };
+          }
+          const match = (prefixResult.matches || []).find((m) => m.suffix === item.suffix);
+          return {
+            index: item.index,
+            password: item.password,
+            prefix: item.prefix,
+            shardName: prefixResult.shard_name,
+            status: match ? "LEAKED" : "SAFE",
+            count: match ? match.count : 0
+          };
+        })
+        .sort((a, b) => (priority[a.status] - priority[b.status]) || (a.index - b.index));
+
+      const leakedCount = currentBatchRows.filter((r) => r.status === "LEAKED").length;
+      const safeCount = currentBatchRows.filter((r) => r.status === "SAFE").length;
+      const offlineCount = currentBatchRows.filter((r) => r.status === "OFFLINE").length;
+
+      const metrics = data.metrics;
+      summaryLeakSafe.textContent = offlineCount > 0
+        ? `${leakedCount} Bocor / ${safeCount} Aman / ${offlineCount} Offline`
+        : `${leakedCount} Bocor / ${safeCount} Aman`;
+      summaryTotalInfo.textContent = `${passwords.length} sandi diperiksa (${metrics.unique_prefixes} prefix unik)`;
+
+      summarySpeedup.textContent = metrics.speedup !== null ? `${metrics.speedup}x lebih cepat` : "Mode Degraded";
+      summaryTimes.textContent = metrics.sequential_time_ms !== null
+        ? `Paralel ${metrics.parallel_time_ms} ms vs Sekuensial ${metrics.sequential_time_ms} ms`
+        : `Paralel ${metrics.parallel_time_ms} ms`;
+
+      const maxMs = Math.max(metrics.parallel_time_ms || 0, metrics.sequential_time_ms || 0, 1);
+      barParallel.style.width = `${Math.max(4, Math.round(((metrics.parallel_time_ms || 0) / maxMs) * 100))}%`;
+      barParallelLabel.textContent = `${metrics.parallel_time_ms} ms`;
+
+      if (metrics.sequential_time_ms !== null) {
+        barSeq.style.width = `${Math.max(4, Math.round((metrics.sequential_time_ms / maxMs) * 100))}%`;
+        barSeqLabel.textContent = `${metrics.sequential_time_ms} ms`;
+      } else {
+        barSeq.style.width = "0%";
+        barSeqLabel.textContent = "-";
+      }
+
+      shardDistList.innerHTML = data.shard_summary
+        .map((s) => {
+          let badgeClass = "badge";
+          if (s.status === "ONLINE") badgeClass = "badge badge-online";
+          else if (s.status === "OFFLINE") badgeClass = "badge badge-offline";
+          return `
+            <div class="shard-inline-row">
+              <span>${escapeHtml(s.name)}: <strong class="mono">${s.prefix_count}</strong> prefix (${s.duration_ms} ms)</span>
+              <span class="${badgeClass}">${escapeHtml(s.status)}</span>
+            </div>
+          `;
+        })
+        .join("");
+
+      if (metrics.degraded) {
+        batchDegradedAlert.textContent = "Sebagian Shard Node sedang OFFLINE. Prefix pada shard online tetap diproses; prefix pada shard offline ditandai 'SHARD OFFLINE'.";
+        batchDegradedAlert.classList.remove("hidden");
+      } else {
+        batchDegradedAlert.classList.add("hidden");
+      }
+
+      const proofPayload = {
+        endpoint: "POST /api/check-batch",
+        client_prefixes_sample: outgoingPayload.prefixes.slice(0, 10),
+        client_total_items: outgoingPayload.prefixes.length,
+        client_plaintext_sent: false,
+        client_suffix_35_sent: false,
+        gateway_echo: data.privacy_log
+      };
+      privacyProofPre.textContent = JSON.stringify(proofPayload, null, 2);
+
+      activeFilter = "ALL";
+      document.querySelectorAll(".filter-btn").forEach((b) => {
+        b.classList.toggle("is-active", b.getAttribute("data-filter") === "ALL");
+      });
+      renderBatchTable();
+
+      batchStatusBox.classList.add("hidden");
+      batchResultsArea.classList.remove("hidden");
+    } catch (err) {
+      batchStatusBox.className = "alert-box alert-error";
+      batchStatusBox.textContent = `Gagal menjalankan uji batch: ${err.message}`;
+      batchStatusBox.classList.remove("hidden");
+    } finally {
+      batchSubmitBtn.disabled = false;
+    }
+  });
+</script>
+{% endblock %}
