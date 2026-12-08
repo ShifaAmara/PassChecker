@@ -95,6 +95,15 @@
     color: var(--ink-secondary);
   }
 
+  .verdict-source {
+    margin: 6px 0 0;
+    padding-top: 6px;
+    border-top: 1px solid var(--border-hairline);
+    font-size: 12.5px;
+    font-weight: 600;
+    color: var(--ink-secondary);
+  }
+
   .verdict-panel.state-leak .verdict-title {
     color: var(--leak-ink);
   }
@@ -330,11 +339,15 @@
     });
   });
 
-  function setVerdict(stateClass, title, detail) {
+  function setVerdict(stateClass, title, detail, sourceLabel = "") {
     singleVerdict.className = `verdict-panel ${stateClass}`.trim();
+    const sourceHtml = sourceLabel
+      ? `<p class="verdict-source">Sumber data: ${escapeHtml(sourceLabel)}</p>`
+      : "";
     singleVerdict.innerHTML = `
       <p class="verdict-title">${escapeHtml(title)}</p>
       <p class="verdict-detail">${escapeHtml(detail)}</p>
+      ${sourceHtml}
     `;
   }
 
@@ -360,17 +373,21 @@
       splitSuffixVal.textContent = suffix;
       splitTargetShard.textContent = `Target shard: ${shardLabelForPrefix(prefix)}`;
 
-      const resp = await fetch("/api/check-batch", {
+      let resp = await fetch("/api/check-batch", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ prefixes: [prefix], compare_sequential: false })
+        body: JSON.stringify({
+          prefixes: [prefix],
+          compare_sequential: false,
+          allow_hibp_fallback: true
+        })
       });
-      const data = await resp.json();
+      let data = await resp.json();
       if (!resp.ok) {
         throw new Error(data.error || `HTTP ${resp.status}`);
       }
 
-      const entry = data.results[prefix];
+      let entry = data.results[prefix];
       if (!entry || entry.status !== "ONLINE") {
         setVerdict(
           "state-error",
@@ -380,18 +397,45 @@
         return;
       }
 
-      const match = (entry.matches || []).find((m) => m.suffix === suffix);
+      let match = (entry.matches || []).find((m) => m.suffix === suffix);
+      if (!match && !entry.fallback_used) {
+        resp = await fetch("/api/check-batch", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            prefixes: [prefix],
+            compare_sequential: false,
+            allow_hibp_fallback: true,
+            force_hibp: true
+          })
+        });
+        const hibpData = await resp.json();
+        if (resp.ok && hibpData.results && hibpData.results[prefix]) {
+          data = hibpData;
+          entry = hibpData.results[prefix];
+          match = (entry.matches || []).find((m) => m.suffix === suffix);
+        }
+      }
+
+      const sourceLabel = entry.source || `Shard Lokal AWS (${entry.shard_name})`;
+      const elapsedMs = data.metrics.total_time_ms ?? data.metrics.parallel_time_ms;
+      const hibpNote = entry.hibp_error
+        ? " (Fallback Global API tidak dapat dihubungi, hasil hanya dari shard lokal.)"
+        : "";
+
       if (match) {
         setVerdict(
           "state-leak",
           `BOCOR (${match.count.toLocaleString("id-ID")} kali ditemukan)`,
-          `Sandi cocok dengan hash pada ${entry.shard_name} (${data.metrics.parallel_time_ms} ms). Segera ganti kata sandi ini.`
+          `Kecocokan suffix ditemukan di browser dari ${(entry.matches || []).length} kandidat (${elapsedMs} ms). Segera ganti kata sandi ini.`,
+          sourceLabel
         );
       } else {
         setVerdict(
           "state-safe",
           "AMAN (Tidak ditemukan kebocoran)",
-          `${entry.matches.length} kandidat dari ${entry.shard_name} diperiksa di browser, 0 cocok (${data.metrics.parallel_time_ms} ms).`
+          `${(entry.matches || []).length} kandidat diperiksa di browser, 0 cocok (${elapsedMs} ms).${hibpNote}`,
+          sourceLabel
         );
       }
     } catch (err) {

@@ -13,6 +13,9 @@ load_dotenv()
 PREFIX_RE = re.compile(r"^[0-9A-F]{5}$")
 MAX_BATCH_SIZE = 5000
 SHARD_TIMEOUT = float(os.getenv("SHARD_TIMEOUT", "2.5"))
+HIBP_RANGE_URL = "https://api.pwnedpasswords.com/range"
+HIBP_USER_AGENT = "PassChecker-Distributed-Demo"
+HIBP_TIMEOUT = 3
 
 SHARDS = [
     {
@@ -129,6 +132,8 @@ def query_shard(shard: dict, prefix_list: list[str]) -> dict:
                         "status": "ONLINE",
                         "matches": payload.get("matches", []),
                         "search_time_ms": payload.get("search_time_ms"),
+                        "source": f"Shard Lokal AWS ({shard['name']})",
+                        "fallback_used": False,
                         "error": None,
                     }
                     continue
@@ -163,6 +168,35 @@ def query_shard(shard: dict, prefix_list: list[str]) -> dict:
         "error": error_msg,
         "prefix_results": prefix_results,
     }
+
+
+def query_hibp_range(prefix: str) -> tuple[list[dict] | None, float, str | None]:
+    """Query Have I Been Pwned k-Anonymity range API for a 5-char hex prefix."""
+    start = time.perf_counter()
+    try:
+        resp = requests.get(
+            f"{HIBP_RANGE_URL}/{prefix}",
+            headers={"User-Agent": HIBP_USER_AGENT},
+            timeout=HIBP_TIMEOUT,
+        )
+        elapsed_ms = round((time.perf_counter() - start) * 1000, 2)
+        if resp.status_code != 200:
+            return None, elapsed_ms, f"HIBP HTTP {resp.status_code}"
+
+        matches: list[dict] = []
+        for raw_line in resp.text.splitlines():
+            line = raw_line.strip()
+            if ":" not in line:
+                continue
+            suffix, count_str = line.split(":", 1)
+            suffix = suffix.strip().upper()
+            count_str = count_str.strip()
+            if len(suffix) == 35 and count_str.isdigit():
+                matches.append({"suffix": suffix, "count": int(count_str)})
+        return matches, elapsed_ms, None
+    except requests.RequestException as exc:
+        elapsed_ms = round((time.perf_counter() - start) * 1000, 2)
+        return None, elapsed_ms, str(exc)
 
 
 @app.get("/")
@@ -317,12 +351,41 @@ def check_batch():
                 }
             )
 
+    allow_hibp_fallback = bool(body.get("allow_hibp_fallback", False))
+    force_hibp = bool(body.get("force_hibp", False))
+    hibp_time_ms = None
+
+    if allow_hibp_fallback and not compare_sequential and len(unique_prefixes) == 1:
+        single_prefix = unique_prefixes[0]
+        entry = results.get(single_prefix)
+        if entry and entry.get("status") == "ONLINE" and (
+            len(entry.get("matches", [])) == 0 or force_hibp
+        ):
+            hibp_matches, hibp_ms, hibp_err = query_hibp_range(single_prefix)
+            hibp_time_ms = hibp_ms
+            if hibp_matches is not None:
+                entry["matches"] = hibp_matches
+                entry["source"] = "Global API (Have I Been Pwned)"
+                entry["fallback_used"] = True
+                entry["hibp_time_ms"] = hibp_ms
+            else:
+                entry["source"] = f"Shard Lokal AWS ({entry['shard_name']})"
+                entry["hibp_error"] = hibp_err
+
+    total_time_ms = (
+        round(parallel_time_ms + hibp_time_ms, 2)
+        if hibp_time_ms is not None
+        else parallel_time_ms
+    )
+
     return jsonify(
         {
             "results": results,
             "shard_summary": shard_summary,
             "metrics": {
                 "parallel_time_ms": parallel_time_ms,
+                "hibp_time_ms": hibp_time_ms,
+                "total_time_ms": total_time_ms,
                 "sequential_time_ms": sequential_time_ms,
                 "speedup": speedup,
                 "degraded": degraded,
